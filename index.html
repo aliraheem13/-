@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>طريقي - الإدارة</title>
+<style>
+  body{font-family:system-ui;margin:0;padding:16px;max-width:700px;margin-inline:auto}
+  input,button{font:inherit;padding:10px;border-radius:8px;border:1px solid #999}
+  input{width:100%;box-sizing:border-box;margin-bottom:8px}
+  button{cursor:pointer}
+  .row{border:1px solid #ccc;border-radius:10px;padding:10px;margin:8px 0;overflow-wrap:anywhere}
+  .row button{margin-inline-end:6px;margin-top:6px}
+</style>
+</head>
+<body>
+<h1>لوحة إدارة طريقي</h1>
+<form id="login">
+  <input id="url" type="url" placeholder="Supabase URL" required>
+  <input id="key" placeholder="anon / publishable key" required>
+  <input id="email" type="email" placeholder="بريد المدير" required>
+  <input id="pass" type="password" placeholder="كلمة المرور" required>
+  <button>دخول</button>
+</form>
+<p id="msg"></p>
+<div id="panel" hidden>
+  <p id="stats"></p>
+  <h2>البلاغات</h2><div id="reports"></div>
+  <h2>المستخدمون</h2><div id="users"></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const TYPES = {accident:'حادث', traffic:'ازدحام', closed:'طريق مغلق', hazard:'خطر'};
+let db;
+
+// نستخدم textContent دائماً حتى لا يُنفَّذ أي نص يكتبه المستخدمون
+function row(parent, text, actions) {
+  const div = document.createElement('div'); div.className = 'row';
+  const span = document.createElement('div'); span.textContent = text; div.append(span);
+  for (const [label, run] of actions) {
+    const b = document.createElement('button'); b.textContent = label;
+    b.onclick = async () => {
+      const { error } = await run();
+      $('msg').textContent = error ? error.message : '';
+      load();
+    };
+    div.append(b);
+  }
+  parent.append(div);
+}
+
+async function load() {
+  const [r, u, t] = await Promise.all([
+    db.from('reports').select('*').order('created_at', {ascending:false}).limit(200),
+    db.from('profiles').select('*').order('created_at', {ascending:false}).limit(200),
+    db.from('profiles').select('*', {count:'exact', head:true}),
+  ]);
+  $('reports').replaceChildren(); $('users').replaceChildren();
+  $('stats').textContent = `عدد المستخدمين: ${t.count ?? 0}`;
+  for (const x of r.data ?? []) {
+    const state = x.status === 'removed' ? 'محذوف'
+      : new Date(x.expires_at) < new Date() ? 'منتهي' : 'فعال';
+    row($('reports'), `${TYPES[x.type]} | ${state} | ${new Date(x.created_at).toLocaleString('ar-IQ')} | ${x.lat.toFixed(5)}, ${x.lng.toFixed(5)} | ${x.note ?? ''}`, [
+      [x.status === 'active' ? 'إخفاء' : 'إظهار', () => db.from('reports').update({status: x.status === 'active' ? 'removed' : 'active'}).eq('id', x.id)],
+      ['حذف نهائي', async () => confirm('حذف البلاغ؟') ? db.from('reports').delete().eq('id', x.id) : {}],
+    ]);
+  }
+  for (const p of u.data ?? []) {
+    row($('users'), `${p.name ?? 'بدون اسم'} | ${p.role}${p.banned ? ' | محظور' : ''}`,
+      p.role === 'admin' ? [] : [[p.banned ? 'إلغاء الحظر' : 'حظر', () => db.rpc('admin_set_banned', {target:p.id, value:!p.banned})]]);
+  }
+}
+
+$('login').onsubmit = async e => {
+  e.preventDefault();
+  $('msg').textContent = '...';
+  db = supabase.createClient($('url').value.trim(), $('key').value.trim());
+  const { error } = await db.auth.signInWithPassword({email:$('email').value.trim(), password:$('pass').value});
+  if (error) { $('msg').textContent = error.message; return; }
+  const { data: admin } = await db.rpc('is_admin');
+  if (!admin) { $('msg').textContent = 'هذا الحساب ليس مديراً'; await db.auth.signOut(); return; }
+  $('msg').textContent = ''; $('login').hidden = true; $('panel').hidden = false;
+  load();
+};
+</script>
+</body>
+</html>

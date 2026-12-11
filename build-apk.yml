@@ -1,0 +1,39 @@
+name: Build Tareeqi APK
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip project
+        run: if [ -f tareeqi.zip ]; then unzip -o tareeqi.zip; fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.35.x'
+      - name: Build
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -d tareeqi ]; then cd tareeqi; fi
+          flutter create --platforms=android,ios --org com.aliraheem --project-name tareeqi .
+          rm -rf test
+          python3 tool/setup_platforms.py
+          flutter pub get
+          flutter build apk --release \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
+          mkdir -p "$GITHUB_WORKSPACE/output"
+          cp build/app/outputs/flutter-apk/app-release.apk "$GITHUB_WORKSPACE/output/Tareeqi.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Tareeqi-APK
+          path: output/Tareeqi.apk
