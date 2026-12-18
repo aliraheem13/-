@@ -22,6 +22,7 @@ jobs:
         env:
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+          TOMTOM_KEY: ${{ vars.TOMTOM_KEY }}
         run: |
           if [ -d tareeqi ]; then cd tareeqi; fi
           flutter create --platforms=android,ios,web --org com.aliraheem --project-name tareeqi .
@@ -30,7 +31,8 @@ jobs:
           flutter pub get
           flutter build apk --release \
             --dart-define=SUPABASE_URL="$SUPABASE_URL" \
-            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
+            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
+            --dart-define=TOMTOM_KEY="$TOMTOM_KEY"
           mkdir -p "$GITHUB_WORKSPACE/output"
           cp build/app/outputs/flutter-apk/app-release.apk "$GITHUB_WORKSPACE/output/Tareeqi.apk"
       - uses: actions/upload-artifact@v4
@@ -59,6 +61,7 @@ jobs:
         env:
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+          TOMTOM_KEY: ${{ vars.TOMTOM_KEY }}
           REPO: ${{ github.event.repository.name }}
         run: |
           if [ -d tareeqi ]; then cd tareeqi; fi
@@ -68,7 +71,8 @@ jobs:
           flutter pub get
           flutter build web --release --base-href "/$REPO/" \
             --dart-define=SUPABASE_URL="$SUPABASE_URL" \
-            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
+            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
+            --dart-define=TOMTOM_KEY="$TOMTOM_KEY"
           mkdir -p build/web/admin
           cp admin/index.html build/web/admin/
           cp -r build/web "$GITHUB_WORKSPACE/site"
